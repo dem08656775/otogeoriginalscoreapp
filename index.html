@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#0f766e">
+    <meta name="description" content="ローカルで使える音楽ゲーム成績記録アプリ">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="icons/icon-192.svg">
+    <link rel="stylesheet" href="styles.css">
+    <title>Beat Ledger</title>
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <div>
+          <h1>Beat Ledger</h1>
+          <p class="subtext">音楽ゲームの成績をローカル保存するシンプルな管理ツール</p>
+        </div>
+        <div class="toolbar">
+          <button id="exportButton" class="button secondary">書き出し</button>
+          <label class="button secondary file-button">
+            読み込み
+            <input id="importInput" type="file" accept="application/json">
+          </label>
+        </div>
+      </header>
+
+      <main class="layout">
+        <aside class="sidebar">
+          <section class="section-card">
+            <div class="section-head">
+              <h2>ゲーム</h2>
+            </div>
+            <form id="gameForm" class="stack-form compact-form">
+              <label>
+                <span>ゲーム名</span>
+                <input id="gameName" name="name" maxlength="60" placeholder="例: maimai DX" required>
+              </label>
+              <label>
+                <span>メモ</span>
+                <input id="gameNote" name="note" maxlength="120" placeholder="任意">
+              </label>
+              <button class="button primary" type="submit">追加</button>
+            </form>
+            <div id="gameList" class="game-list" aria-live="polite"></div>
+          </section>
+        </aside>
+
+        <section class="content">
+          <div class="content-header">
+            <div>
+              <h2 id="activeGameTitle">ゲームを選択してください</h2>
+              <p id="summary" class="subtext"></p>
+            </div>
+            <div class="view-tabs">
+              <button id="presetsTabButton" class="tab-button active" type="button">プリセット設定</button>
+              <button id="songsTabButton" class="tab-button" type="button">楽曲管理</button>
+              <button id="scoresTabButton" class="tab-button" type="button">スコア入力</button>
+            </div>
+          </div>
+
+          <div id="emptyState" class="empty-state">
+            <p>左の一覧からゲームを選ぶと、設定とスコア入力を切り替えられます。</p>
+          </div>
+
+          <div id="workspace" class="workspace hidden">
+            <section id="presetsView" class="view-panel">
+              <div class="simple-grid">
+                <section class="section-card">
+                  <div class="section-head">
+                    <h3>プリセット</h3>
+                  </div>
+                  <form id="presetCreateForm" class="grid-form compact-form">
+                    <label>
+                      <span>名前</span>
+                      <input id="presetName" maxlength="40" placeholder="例: オリジナルスコア" required>
+                    </label>
+                    <label>
+                      <span>スコア元</span>
+                      <select id="presetSourceMode">
+                        <option value="manual">入力スコア</option>
+                        <option value="result">リザルト換算</option>
+                      </select>
+                    </label>
+                    <button class="button primary" type="submit">追加</button>
+                  </form>
+                  <div class="table-wrap">
+                    <table class="data-table">
+                      <thead>
+                        <tr>
+                          <th>プリセット名</th>
+                          <th>スコア元</th>
+                          <th>ランク数</th>
+                          <th>判定数</th>
+                          <th class="action-col">操作</th>
+                        </tr>
+                      </thead>
+                      <tbody id="presetList"></tbody>
+                    </table>
+                  </div>
+                </section>
+
+                <section class="section-card">
+                  <div class="section-head">
+                    <h3 id="presetEditorTitle">プリセット設定</h3>
+                  </div>
+                  <form id="presetMetaForm" class="grid-form compact-form">
+                    <label>
+                      <span>名前</span>
+                      <input id="presetEditName" maxlength="40" required>
+                    </label>
+                    <label>
+                      <span>スコア元</span>
+                      <select id="presetEditSourceMode">
+                        <option value="manual">入力スコア</option>
+                        <option value="result">リザルト換算</option>
+                      </select>
+                    </label>
+                    <button class="button primary" type="submit">保存</button>
+                  </form>
+
+                  <div class="subsection">
+                    <h4>ランクしきい値</h4>
+                    <form id="rankRuleForm" class="grid-form compact-form">
+                      <label>
+                        <span>ランク名</span>
+                        <input id="rankLabel" maxlength="20" placeholder="例: SSS+" required>
+                      </label>
+                      <label>
+                        <span>しきい値</span>
+                        <input id="rankThreshold" inputmode="decimal" placeholder="例: 1005000" required>
+                      </label>
+                      <button class="button primary" type="submit">追加</button>
+                    </form>
+                    <div class="table-wrap">
+                      <table class="data-table">
+                        <thead>
+                          <tr>
+                            <th>ランク</th>
+                            <th>しきい値以上</th>
+                            <th class="action-col">操作</th>
+                          </tr>
+                        </thead>
+                        <tbody id="rankRuleList"></tbody>
+                      </table>
+                    </div>
+                  </div>
+
+                  <div class="subsection">
+                    <h4>換算方式</h4>
+                    <form id="scoringConfigForm" class="grid-form compact-form">
+                      <label>
+                        <span>方式</span>
+                        <select id="scoringMethod">
+                          <option value="ex">EX score方式</option>
+                          <option value="normalized">ノーツ割り満点方式</option>
+                        </select>
+                      </label>
+                      <label>
+                        <span>満点スコア</span>
+                        <input id="scoringMaxScore" inputmode="decimal" placeholder="例: 1000000">
+                      </label>
+                      <label>
+                        <span>小数点桁数</span>
+                        <input id="scoringPrecision" inputmode="numeric" placeholder="例: 3">
+                      </label>
+                      <div id="scoringMethodHint" class="inline-note"></div>
+                      <button class="button primary" type="submit">保存</button>
+                    </form>
+                  </div>
+
+                  <div class="subsection">
+                    <h4>判定係数</h4>
+                    <p class="subtext">判定の種類はゲーム共通、係数だけプリセットごとに変えます。</p>
+                    <form id="judgmentForm" class="grid-form compact-form">
+                      <label>
+                        <span>判定名</span>
+                        <input id="judgmentLabel" maxlength="30" placeholder="例: Perfect" required>
+                      </label>
+                      <label>
+                        <span>係数</span>
+                        <input id="judgmentWeight" inputmode="decimal" placeholder="例: 1" required>
+                      </label>
+                      <button class="button primary" type="submit">追加</button>
+                    </form>
+                    <div class="table-wrap">
+                      <table class="data-table">
+                        <thead>
+                          <tr>
+                            <th>判定名</th>
+                            <th>係数</th>
+                            <th class="action-col">操作</th>
+                          </tr>
+                        </thead>
+                        <tbody id="judgmentList"></tbody>
+                      </table>
+                    </div>
+                  </div>
+                </section>
+              </div>
+
+            </section>
+
+            <section id="songsView" class="view-panel hidden">
+              <section class="section-card">
+                <div class="section-head">
+                  <h3>楽曲</h3>
+                </div>
+                <form id="songForm" class="grid-form compact-form">
+                  <label>
+                    <span>曲名</span>
+                    <input id="songTitle" maxlength="100" required>
+                  </label>
+                  <label>
+                    <span>アーティスト</span>
+                    <input id="songArtist" maxlength="80" placeholder="任意">
+                  </label>
+                  <label>
+                    <span>譜面 / 難易度</span>
+                    <input id="songDifficulty" maxlength="40" placeholder="例: MASTER 13+">
+                  </label>
+                  <label>
+                    <span>レベル</span>
+                    <input id="songLevel" maxlength="20" placeholder="例: 13.7">
+                  </label>
+                  <label>
+                    <span>ノーツ数</span>
+                    <input id="songNotes" inputmode="numeric" placeholder="例: 1234">
+                  </label>
+                  <button class="button primary" type="submit">追加</button>
+                </form>
+
+                <div class="toolbar-row">
+                  <input id="songSearch" class="search-input" type="search" placeholder="曲名・難易度で検索">
+                </div>
+
+                <div class="table-wrap">
+                  <table class="data-table catalog-table">
+                    <thead>
+                      <tr id="playTableHeadRow">
+                        <th>曲名</th>
+                        <th>アーティスト</th>
+                        <th>譜面 / 難易度</th>
+                        <th>レベル</th>
+                        <th>ノーツ数</th>
+                        <th>プレイ数</th>
+                        <th class="action-col">操作</th>
+                      </tr>
+                    </thead>
+                    <tbody id="songTableBody"></tbody>
+                  </table>
+                </div>
+              </section>
+            </section>
+
+            <section id="scoresView" class="view-panel hidden">
+              <section class="section-card">
+                <div class="section-head">
+                  <h3>プレイ登録</h3>
+                </div>
+                <form id="playForm" class="stack-form compact-form">
+                  <div class="grid-form">
+                    <label>
+                      <span>対象楽曲</span>
+                      <select id="playSongId" required></select>
+                    </label>
+                    <label>
+                      <span>オリジナルスコア</span>
+                      <input id="playOriginalScore" maxlength="30" placeholder="例: 1005321 / 99.85%">
+                    </label>
+                  </div>
+
+                  <div>
+                    <p class="field-title">適用するプリセット</p>
+                    <div id="presetApplyList" class="preset-check-list"></div>
+                  </div>
+
+                  <div id="resultPresetInputs" class="stack-form"></div>
+
+                  <div class="grid-form">
+                    <label>
+                      <span>達成日</span>
+                      <input id="playDate" type="date">
+                    </label>
+                    <label class="checkbox-row">
+                      <span>日時設定</span>
+                      <span><input id="useCurrentDate" type="checkbox" checked> デバイスの現在時刻を利用する</span>
+                    </label>
+                    <label>
+                      <span>メモ</span>
+                      <input id="playMemo" maxlength="120" placeholder="任意">
+                    </label>
+                  </div>
+
+                  <button class="button primary" type="submit">保存</button>
+                </form>
+              </section>
+
+              <section class="section-card">
+                <div class="section-head">
+                  <h3>プレイ一覧</h3>
+                  <div class="toolbar-row">
+                    <div id="playListMeta" class="subtext"></div>
+                    <div id="playDisplayPresetControl"></div>
+                  </div>
+                </div>
+                <div class="table-wrap">
+                  <table class="data-table play-history-table">
+                    <thead>
+                      <tr>
+                        <th>曲名</th>
+                        <th>譜面</th>
+                        <th>オリジナルスコア</th>
+                        <th>リザルト</th>
+                        <th>プリセット結果</th>
+                        <th>達成日</th>
+                        <th>メモ</th>
+                        <th class="action-col">操作</th>
+                      </tr>
+                    </thead>
+                    <tbody id="playTableBody"></tbody>
+                  </table>
+                </div>
+              </section>
+            </section>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <template id="gameCardTemplate">
+      <article class="game-card">
+        <button class="game-select" type="button"></button>
+        <button class="icon-button danger" type="button" title="削除">×</button>
+      </article>
+    </template>
+
+    <script src="app.js"></script>
+  </body>
+</html>
